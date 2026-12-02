@@ -1,0 +1,198 @@
+# =============================================================================
+# WaveTest : firmware de test minimal
+# Waveshare ESP32-S3-Touch-LCD-4B + ESPHome + LVGL + Home Assistant
+#
+# Vérifie : affichage, tactile, rétroéclairage, connexion Home Assistant,
+# lecture de capteurs HA et commande d'une lumière. Configuration validée sous ESPHome 2026.11.
+# =============================================================================
+
+substitutions:
+  device_name: wavetest
+  friendly_name: WaveTest
+  # Entités Home Assistant affichées à l'écran
+  temp_entity: sensor.capteur_salon_temperature
+  temp_name: "Salon"
+  hum_entity: sensor.esp_companion_humidite_atelier
+  hum_name: "Atelier"
+  light_entity: light.bureau_grp_lampes_bureau
+  light_name: "Lampes bureau"
+  backlight_default: "80%"
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.4.0
+
+packages:
+  board: !include packages/board_waveshare_s3_4b.yaml
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "${friendly_name} Fallback"
+
+captive_portal:
+
+# ----------------------------------------------------------------- polices
+font:
+  - file: "gfonts://Montserrat@600"
+    id: f_title
+    size: 36
+    glyphs: &glyphs " !\"%'()+,-./0123456789:;?ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz°éèêàâùûîôçÉ"
+  - file: "gfonts://Montserrat@400"
+    id: f_text
+    size: 22
+    glyphs: *glyphs
+
+# ----------------------------------------------------------------- interface
+# Écran 480x480 : titre | état HA | 2 tuiles capteurs | tuile lampe | bouton test
+lvgl:
+  displays:
+    - lcd_display
+  touchscreens:
+    - touch_panel
+  buffer_size: 25%
+  default_font: f_text
+  theme:
+    label:
+      text_color: 0xE6EDF3
+  style_definitions:
+    - id: st_tile
+      bg_color: 0x1E2530
+      bg_opa: COVER
+      radius: 20
+      border_width: 0
+      shadow_width: 0
+      pad_all: 14
+  pages:
+    - id: page_test
+      bg_color: 0x0D1117
+      widgets:
+        - label:
+            align: TOP_MID
+            y: 24
+            text: "WaveTest"
+            text_font: f_title
+        - label:
+            id: lbl_ha
+            align: TOP_MID
+            y: 76
+            text: "Home Assistant : déconnecté"
+            text_color: 0xF85149
+
+        # Tuile température
+        - obj:
+            x: 20
+            y: 120
+            width: 212
+            height: 130
+            styles: st_tile
+            widgets:
+              - label: { align: TOP_LEFT, text: "Température", text_color: 0x8B949E }
+              - label: { id: lbl_temp, align: LEFT_MID, y: 8, text: "--", text_font: f_title }
+              - label: { align: BOTTOM_LEFT, text: "${temp_name}", text_color: 0x8B949E }
+
+        # Tuile humidité
+        - obj:
+            x: 248
+            y: 120
+            width: 212
+            height: 130
+            styles: st_tile
+            widgets:
+              - label: { align: TOP_LEFT, text: "Humidité", text_color: 0x8B949E }
+              - label: { id: lbl_hum, align: LEFT_MID, y: 8, text: "--", text_font: f_title }
+              - label: { align: BOTTOM_LEFT, text: "${hum_name}", text_color: 0x8B949E }
+
+        # Tuile lampe : un appui bascule la lumière, la couleur suit l'état réel dans HA
+        - button:
+            id: btn_light
+            x: 20
+            y: 266
+            width: 440
+            height: 100
+            styles: st_tile
+            checked:
+              bg_color: 0xD29922
+            on_short_click:
+              - homeassistant.action:
+                  action: light.toggle
+                  data:
+                    entity_id: ${light_entity}
+            widgets:
+              - label: { align: LEFT_MID, text: "${light_name}", text_font: f_title }
+              - label: { id: lbl_light, align: RIGHT_MID, text: "--" }
+
+        # Test du tactile : compteur d'appuis
+        - button:
+            id: btn_test
+            align: BOTTOM_MID
+            y: -24
+            width: 260
+            height: 64
+            bg_color: 0x2F81F7
+            radius: 32
+            on_click:
+              - lambda: 'id(touch_count) += 1;'
+              - lvgl.label.update:
+                  id: lbl_btn
+                  text:
+                    format: "Appuis : %d"
+                    args: ["id(touch_count)"]
+            widgets:
+              - label:
+                  id: lbl_btn
+                  align: CENTER
+                  text: "Touchez-moi"
+
+globals:
+  - id: touch_count
+    type: int
+    initial_value: "0"
+
+# ----------------------------------------------------------------- Home Assistant
+sensor:
+  - platform: homeassistant
+    id: ha_temp
+    entity_id: ${temp_entity}
+    on_value:
+      - lvgl.label.update:
+          id: lbl_temp
+          text: !lambda 'return std::isnan(x) ? std::string("--") : str_sprintf("%.1f °C", x);'
+  - platform: homeassistant
+    id: ha_hum
+    entity_id: ${hum_entity}
+    on_value:
+      - lvgl.label.update:
+          id: lbl_hum
+          text: !lambda 'return std::isnan(x) ? std::string("--") : str_sprintf("%.0f %%", x);'
+
+binary_sensor:
+  - platform: homeassistant
+    id: ha_light
+    entity_id: ${light_entity}
+    on_state:
+      - lvgl.widget.update:
+          id: btn_light
+          state:
+            checked: !lambda 'return x;'
+      - lvgl.label.update:
+          id: lbl_light
+          text: !lambda 'return x ? std::string("Allumé") : std::string("Éteint");'
+  - platform: status
+    name: "Statut"
+    on_state:
+      - lvgl.label.update:
+          id: lbl_ha
+          text: !lambda 'return x ? std::string("Home Assistant : connecté") : std::string("Home Assistant : déconnecté");'
+          text_color: !lambda 'return x ? lv_color_hex(0x3FB950) : lv_color_hex(0xF85149);'
