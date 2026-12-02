@@ -40,5 +40,5 @@ Elle peut aussi être lancée à la main : onglet **Actions** > *Build WaveTest*
 1. Onglet **Actions** > dernière exécution réussie > section *Artifacts* > télécharger le zip, puis le décompresser.
 2. Premier flash (USB) : ouvrir [web.esphome.io](https://web.esphome.io) dans Chrome ou Edge,
    *Connect*, choisir le port de l'écran, puis *Install* avec le fichier `*.factory.bin`.
-3. Mises à jour suivantes (OTA) : dans ESPHome Builder ou dans l'interface web de l'appareil,
-   envoyer le fichier `*.ota.bin`.
+3. Mises à jour suivantes (OTA) : ouvrir `http://wavetest.local` (ou l'IP de l'écran),
+   section *OTA Update*, puis envoyer le fichier `*.ota.bin`.
