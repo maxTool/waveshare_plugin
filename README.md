@@ -8,6 +8,7 @@ Chaque sous-dossier est un firmware autonome :
 | Dossier | Rôle |
 |---|---|
 | [`WaveTest/`](WaveTest/) | Firmware de test minimal : affichage, tactile, connexion HA, 2 capteurs et 1 lumière |
+| [`wavePicoTest/`](wavePicoTest/) | Maquette Picopixel retranscrite en YAML LVGL : cadran horloge, arcs de température, courbe |
 
 ## Matériel
 
