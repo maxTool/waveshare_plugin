@@ -25,3 +25,20 @@ Chaque sous-dossier est un firmware autonome :
 L'initialisation du ST7701S et les timings RGB proviennent du projet MIT
 [ESP32-S3-Touch-LCD-4B-ESPHome-Home-Assistant-Voice-Satellite](https://github.com/MatthieuBoulord/ESP32-S3-Touch-LCD-4B-ESPHome-Home-Assistant-Voice-Satellite)
 (© 2026 Matthieu Boulord).
+
+## Compilation via GitHub Actions
+
+Chaque push sur `main` touchant `WaveTest/` lance la compilation
+(workflow [`build-wavetest.yml`](.github/workflows/build-wavetest.yml), ESPHome 2026.11.1).
+Elle peut aussi être lancée à la main : onglet **Actions** > *Build WaveTest* > *Run workflow*.
+
+**Prérequis, une seule fois** : dans *Settings > Secrets and variables > Actions*, créer les secrets
+`WIFI_SSID`, `WIFI_PASSWORD` et `API_KEY` (mêmes valeurs que le `secrets.yaml` d'ESPHome Builder).
+
+**Récupérer et flasher le firmware**
+
+1. Onglet **Actions** > dernière exécution réussie > section *Artifacts* > télécharger le zip, puis le décompresser.
+2. Premier flash (USB) : ouvrir [web.esphome.io](https://web.esphome.io) dans Chrome ou Edge,
+   *Connect*, choisir le port de l'écran, puis *Install* avec le fichier `*.factory.bin`.
+3. Mises à jour suivantes (OTA) : dans ESPHome Builder ou dans l'interface web de l'appareil,
+   envoyer le fichier `*.ota.bin`.

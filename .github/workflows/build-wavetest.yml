@@ -1,0 +1,68 @@
+# Compile le firmware WaveTest et publie les binaires en artefact.
+# Secrets requis (Settings > Secrets and variables > Actions) :
+#   WIFI_SSID, WIFI_PASSWORD, API_KEY
+name: Build WaveTest
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "WaveTest/**"
+      - ".github/workflows/build-wavetest.yml"
+  pull_request:
+    paths:
+      - "WaveTest/**"
+      - ".github/workflows/build-wavetest.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-wavetest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compilation ESPHome
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Récupération du dépôt
+        uses: actions/checkout@v7.0.1
+
+      - name: Génération de secrets.yaml
+        env:
+          WIFI_SSID: ${{ secrets.WIFI_SSID }}
+          WIFI_PASSWORD: ${{ secrets.WIFI_PASSWORD }}
+          API_KEY: ${{ secrets.API_KEY }}
+        run: |
+          for v in WIFI_SSID WIFI_PASSWORD API_KEY; do
+            if [ -z "${!v}" ]; then echo "::error::Secret $v manquant"; exit 1; fi
+          done
+          # jq produit des chaînes JSON, valides en YAML quel que soit leur contenu
+          {
+            echo "wifi_ssid: $(jq -n --arg v "$WIFI_SSID" '$v')"
+            echo "wifi_password: $(jq -n --arg v "$WIFI_PASSWORD" '$v')"
+            echo "api_key: $(jq -n --arg v "$API_KEY" '$v')"
+          } > WaveTest/secrets.yaml
+
+      - name: Compilation
+        id: esphome
+        uses: esphome/build-action@v8.2.0
+        with:
+          yaml-file: WaveTest/wavetest.yaml
+          version: "2026.11.1"
+          complete-manifest: true
+
+      - name: Suppression de secrets.yaml
+        if: always()
+        run: rm -f WaveTest/secrets.yaml
+
+      - name: Publication du firmware
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ steps.esphome.outputs.name }}-esphome-${{ steps.esphome.outputs.version }}
+          path: ${{ steps.esphome.outputs.name }}
+          retention-days: 30
+          if-no-files-found: error
