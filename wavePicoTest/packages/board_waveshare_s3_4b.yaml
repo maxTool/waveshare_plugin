@@ -1,0 +1,184 @@
+# =============================================================================
+# Socle matériel : Waveshare ESP32-S3-Touch-LCD-4B (480x480)
+# -----------------------------------------------------------------------------
+# ESP32-S3 N16R8 | ST7701S (RGB) | GT911 (I2C 0x14) | TCA9554 (I2C 0x20)
+# Rétroéclairage GPIO4 (PWM inversé) | I2C SDA GPIO47 / SCL GPIO48
+#
+# Brochage de l'expander TCA9554 :
+#   EXIO0 = LCD CS | EXIO1 = LCD MOSI | EXIO2 = LCD CLK | EXIO3 = ampli audio
+#   EXIO5 = reset tactile | EXIO6 = INT tactile | EXIO7 = reset LCD
+#
+# L'initialisation du ST7701S est envoyée en bit-bang sur l'expander, car le
+# bus SPI d'ESPHome n'est pas fiable sur des broches d'expander.
+# Séquence d'init et timings repris du projet MIT de Matthieu Boulord :
+# https://github.com/MatthieuBoulord/ESP32-S3-Touch-LCD-4B-ESPHome-Home-Assistant-Voice-Satellite
+# =============================================================================
+
+esphome:
+  on_boot:
+    # Priorité 200 : juste après l'expander (250), écran allumé avant le WiFi
+    - priority: 200
+      then:
+        - lambda: |-
+            // setup() de l'expander remet les broches en entrée : on force CLK/MOSI/CS en sortie
+            id(lcd_spi_clk)->setup();
+            id(lcd_spi_mosi)->setup();
+            id(lcd_spi_cs)->setup();
+            id(lcd_spi_cs)->digital_write(true);
+
+            // SPI 3 fils 9 bits (bit D/C + 8 bits) en bit-bang : CS=EXIO0, MOSI=EXIO1, CLK=EXIO2
+            auto spi_write = [](bool is_data, uint8_t byte) {
+              id(lcd_spi_cs)->digital_write(false);
+              id(lcd_spi_mosi)->digital_write(is_data);
+              id(lcd_spi_clk)->digital_write(true);
+              id(lcd_spi_clk)->digital_write(false);
+              for (int i = 7; i >= 0; i--) {
+                id(lcd_spi_mosi)->digital_write((byte >> i) & 1);
+                id(lcd_spi_clk)->digital_write(true);
+                id(lcd_spi_clk)->digital_write(false);
+              }
+              id(lcd_spi_cs)->digital_write(true);
+            };
+            auto cmd = [&](uint8_t c) { spi_write(false, c); };
+            auto dat = [&](uint8_t d) { spi_write(true, d); };
+            auto seq = [&](uint8_t c, std::initializer_list<uint8_t> d) { cmd(c); for (auto b : d) dat(b); };
+
+            cmd(0x11); delay(120);
+            seq(0xFF, {0x77, 0x01, 0x00, 0x00, 0x10});
+            seq(0xC0, {0x3B, 0x00});
+            seq(0xC1, {0x0D, 0x02});
+            seq(0xC2, {0x21, 0x08});
+            seq(0xCD, {0x08});
+            seq(0xB0, {0x00, 0x11, 0x18, 0x0E, 0x11, 0x06, 0x07, 0x08, 0x07, 0x22, 0x04, 0x12, 0x0F, 0xAA, 0x31, 0x18});
+            seq(0xB1, {0x00, 0x11, 0x19, 0x0E, 0x12, 0x07, 0x08, 0x08, 0x08, 0x22, 0x04, 0x11, 0x11, 0xA9, 0x32, 0x18});
+            seq(0xFF, {0x77, 0x01, 0x00, 0x00, 0x11});
+            seq(0xB0, {0x60});
+            seq(0xB1, {0x30});
+            seq(0xB2, {0x87});
+            seq(0xB3, {0x80});
+            seq(0xB5, {0x49});
+            seq(0xB7, {0x85});
+            seq(0xB8, {0x21});
+            seq(0xC1, {0x78});
+            seq(0xC2, {0x78}); delay(20);
+            seq(0xE0, {0x00, 0x1B, 0x02});
+            seq(0xE1, {0x08, 0xA0, 0x00, 0x00, 0x07, 0xA0, 0x00, 0x00, 0x00, 0x44, 0x44});
+            seq(0xE2, {0x11, 0x11, 0x44, 0x44, 0xED, 0xA0, 0x00, 0x00, 0xEC, 0xA0, 0x00, 0x00});
+            seq(0xE3, {0x00, 0x00, 0x11, 0x11});
+            seq(0xE4, {0x44, 0x44});
+            seq(0xE5, {0x0A, 0xE9, 0xD8, 0xA0, 0x0C, 0xEB, 0xD8, 0xA0, 0x0E, 0xED, 0xD8, 0xA0, 0x10, 0xEF, 0xD8, 0xA0});
+            seq(0xE6, {0x00, 0x00, 0x11, 0x11});
+            seq(0xE7, {0x44, 0x44});
+            seq(0xE8, {0x09, 0xE8, 0xD8, 0xA0, 0x0B, 0xEA, 0xD8, 0xA0, 0x0D, 0xEC, 0xD8, 0xA0, 0x0F, 0xEE, 0xD8, 0xA0});
+            seq(0xEB, {0x02, 0x00, 0xE4, 0xE4, 0x88, 0x00, 0x40});
+            seq(0xEC, {0x3C, 0x00});
+            seq(0xED, {0xAB, 0x89, 0x76, 0x54, 0x02, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x20, 0x45, 0x67, 0x98, 0xBA});
+            seq(0xFF, {0x77, 0x01, 0x00, 0x00, 0x00});
+            seq(0x36, {0x00});
+            seq(0x3A, {0x66});
+            cmd(0x21); delay(120);
+            cmd(0x29);
+        - delay: 300ms
+        - light.turn_on:
+            id: display_backlight
+            brightness: ${backlight_default}
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_ESP32S3_DEFAULT_CPU_FREQ_240: "y"
+      CONFIG_ESP32S3_DATA_CACHE_64KB: "y"
+      CONFIG_SPIRAM_FETCH_INSTRUCTIONS: "y"
+      CONFIG_SPIRAM_RODATA: "y"
+      CONFIG_COMPILER_OPTIMIZATION_PERF: "y"
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+i2c:
+  - id: bus_a
+    sda: GPIO47
+    scl: GPIO48
+    frequency: 100kHz
+
+pca9554:
+  - id: expander
+    i2c_id: bus_a
+    address: 0x20
+
+spi:
+  - id: display_spi
+    interface: software
+    clk_pin:
+      pca9554: expander
+      number: 2
+      id: lcd_spi_clk
+    mosi_pin:
+      pca9554: expander
+      number: 1
+      id: lcd_spi_mosi
+
+output:
+  - platform: ledc
+    id: backlight_pwm
+    pin: GPIO4
+    frequency: 5000Hz
+    inverted: true
+
+light:
+  - platform: monochromatic
+    id: display_backlight
+    name: "Rétroéclairage"
+    icon: mdi:brightness-6
+    output: backlight_pwm
+    restore_mode: ALWAYS_ON
+    default_transition_length: 500ms
+
+display:
+  - platform: mipi_rgb
+    id: lcd_display
+    model: CUSTOM
+    spi_id: display_spi
+    cs_pin:
+      pca9554: expander
+      number: 0
+      id: lcd_spi_cs
+    data_rate: 1MHz
+    data_pins:
+      blue:  [40, 41, 42,  2,  1]
+      green: [21,  8, 18, 45, 38, 39]
+      red:   [10, 11, 12, 13, 14]
+    de_pin: GPIO17
+    hsync_pin: GPIO46
+    vsync_pin: GPIO3
+    pclk_pin: GPIO9
+    pclk_frequency: 16MHz
+    pclk_inverted: false
+    pixel_mode: 16bit
+    dimensions:
+      width: 480
+      height: 480
+    hsync_pulse_width: 10
+    hsync_back_porch: 10
+    hsync_front_porch: 20
+    vsync_pulse_width: 10
+    vsync_back_porch: 10
+    vsync_front_porch: 10
+    invert_colors: false
+    # L'init complète est faite dans on_boot ci-dessus
+    init_sequence:
+      - [0x11]
+      - [0x29]
+
+touchscreen:
+  - platform: gt911
+    id: touch_panel
+    i2c_id: bus_a
+    display: lcd_display
+    address: 0x14
+    update_interval: 20ms
