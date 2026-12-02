@@ -1,0 +1,15 @@
+# =============================================================================
+# Moniteur de performances LVGL (diagnostic)
+# -----------------------------------------------------------------------------
+# Affiche en bas à droite de l'écran, rafraîchi toutes les 300 ms :
+#   - FPS : images rendues par seconde (0 quand rien ne bouge, c'est normal) ;
+#   - CPU : part du temps où LVGL est occupé (rendu + envoi), hors WiFi/API ;
+#   - durée de rendu et d'envoi à l'écran d'une image (ms).
+# Le compteur lui-même coûte un peu de rendu : le retirer en usage normal.
+# =============================================================================
+
+esphome:
+  build_flags:
+    - -DLV_USE_OBSERVER=1
+    - -DLV_USE_SYSMON=1
+    - -DLV_USE_PERF_MONITOR=1
