@@ -2,7 +2,7 @@
 # wavePicoTest : maquette Picopixel retranscrite en YAML LVGL (ESPHome / LVGL 9)
 # Waveshare ESP32-S3-Touch-LCD-4B, 480x480
 #
-# Source : export Picopixel « picopixel_lvgl_ui » (écran screen_1).
+# Source : export Picopixel « picopixel_lvgl_ui1 » (écrans screen_1, screen_2, screen_3).
 # Les positions, tailles, rayons, couleurs et opacités reprennent l'export ;
 # les écarts volontaires sont signalés par « Écart Picopixel ».
 # =============================================================================
@@ -15,6 +15,7 @@ substitutions:
   # --- Entités Home Assistant
   weather_entity: weather.meteo_france_forecast_for_city_strasbourg_alsace_67_fr_strasbourg
   salon_temp_entity: sensor.capteur_salon_temperature
+  hue_light_entity: light.hue_color_lamp_1
 
   # --- Couleurs (reprises de l'export)
   c_bg: "0x1C1830"
@@ -74,6 +75,18 @@ font:
     size: 20
     glyphs: " .-0123456789ADFJLMNOSVabcdeghijlmnoprstuvûé"
 
+# ----------------------------------------------------------------- images
+# fond_neumo_480 : identique à design/v2/fond_neumo_480.png
+# vortex_113 : extraite de l'export Picopixel (1254x1254) et réduite à 113x113,
+#              taille affichée dans la maquette (zoom 23/256)
+image:
+  - file: images/fond_neumo_480.png
+    id: img_fond_neumo
+    type: RGB565
+  - file: images/vortex_113.png
+    id: img_vortex
+    type: RGB565
+
 # ----------------------------------------------------------------- interface
 lvgl:
   displays:
@@ -82,6 +95,8 @@ lvgl:
     - touch_panel
   buffer_size: 25%
   theme:
+    # Thème sombre, comme l'export Picopixel (lv_theme_default_init(..., dark = true))
+    dark_mode: true
     obj:
       border_width: 0
       pad_all: 0
@@ -107,6 +122,8 @@ lvgl:
       bg_main_stop: 0
       bg_grad_stop: 255
       bg_opa: COVER
+      bg_image_src: img_fond_neumo
+      bg_image_opa: COVER
       widgets:
         # container_2 : tuile haut droite, avec bordure blanche à 30 %
         - obj:
@@ -129,6 +146,18 @@ lvgl:
             width: 120
             height: 127
             styles: st_glass
+            widgets:
+              # Température du salon
+              - label:
+                  id: lbl_temp_salon
+                  x: 41
+                  y: 56
+                  text: "--"
+                  shadow_color: 0x000000
+                  shadow_width: 10
+                  shadow_ofs_x: 5
+                  shadow_ofs_y: 5
+                  shadow_spread: 0
 
         # container_6 : bandeau (agenda prévu)
         - obj:
@@ -147,6 +176,39 @@ lvgl:
             width: 456
             height: 104
             styles: st_glass
+            widgets:
+              - button:
+                  id: bt_page_2
+                  x: 10
+                  y: 10
+                  width: 100
+                  height: 40
+                  on_click:
+                    - lvgl.page.show:
+                        id: screen_2
+                        animation: FADE_IN
+                        time: 500ms
+                  widgets:
+                    - label:
+                        id: bt_page_2_label
+                        align: CENTER
+                        text: "Lumieres"
+              - button:
+                  id: bt_page_3
+                  x: 130
+                  y: 12
+                  width: 196
+                  height: 40
+                  on_click:
+                    - lvgl.page.show:
+                        id: screen_3
+                        animation: FADE_IN
+                        time: 500ms
+                  widgets:
+                    - label:
+                        id: bt_page_3_label
+                        align: CENTER
+                        text: "Imprimante"
 
         # container_4 : tuile droite avec la courbe de température du salon
         # Écart Picopixel : le widget « chart » n'existe pas dans ESPHome,
@@ -299,6 +361,105 @@ lvgl:
                         text_color: ${c_text}
                         text_opa: 70%
 
+    # ------------------------------------------------------------ screen_2
+    - id: screen_2
+      bg_image_src: img_fond_neumo
+      bg_image_opa: COVER
+      bg_opa: COVER
+      widgets:
+        - button:
+            id: bt_back
+            x: 190
+            y: 141
+            width: 100
+            height: 40
+            border_width: 5
+            border_color: 0x000000
+            outline_width: 3
+            outline_color: 0x000000
+            outline_pad: 2
+            text_color: 0xE10909
+            on_click:
+              - lvgl.page.show:
+                  id: screen_1
+                  animation: MOVE_LEFT
+                  time: 500ms
+            widgets:
+              - label:
+                  id: bt_back_label
+                  align: CENTER
+                  text: "Button"
+                  text_color: 0xE10909
+
+    # ------------------------------------------------------------ screen_3
+    - id: screen_3
+      widgets:
+        - textarea:
+            id: txar_texte
+            x: 158
+            y: 232
+            width: 222
+            height: 93
+            placeholder_text: "Enter text..."
+            text: "Ceci est un texte"
+
+        # Luminosité de la lampe Hue (0 à 100 %), envoyée à HA au relâchement
+        - slider:
+            id: sl_luminosite
+            x: 169
+            y: 122
+            width: 202
+            height: 22
+            min_value: 0
+            max_value: 100
+            value: 50
+            border_width: 5
+            border_color: 0xEE0000
+            border_opa: COVER
+            outline_width: 2
+            outline_color: 0x16C416
+            outline_opa: COVER
+            outline_pad: 2
+            on_release:
+              - homeassistant.action:
+                  action: light.turn_on
+                  data:
+                    entity_id: ${hue_light_entity}
+                    brightness_pct: !lambda 'return str_sprintf("%d", (int) x);'
+
+        - roller:
+            id: rl_pages
+            x: 219
+            y: 359
+            width: 100
+            height: 80
+            options:
+              - "Page 1"
+              - "Page 2"
+              - "Page X"
+              - "Page Y"
+            selected_index: 3
+            on_click:
+              - lvgl.page.show:
+                  id: screen_1
+                  animation: MOVE_BOTTOM
+                  time: 500ms
+
+        - image:
+            id: image_1
+            x: 27
+            y: 21
+            width: 113
+            height: 113
+            src: img_vortex
+            antialias: true
+            clickable: true
+            on_click:
+              - lvgl.page.show:
+                  id: screen_1
+                  animation: FADE_IN
+                  time: 500ms
+
 # ----------------------------------------------------------------- horloge
 time:
   - platform: homeassistant
@@ -376,8 +537,21 @@ sensor:
       - lvgl.arc.update:
           id: arc_temp_salon
           value: !lambda 'return std::isnan(x) ? 10 : x;'
+      - lvgl.label.update:
+          id: lbl_temp_salon
+          text: !lambda 'return std::isnan(x) ? std::string("--") : str_sprintf("%.1f °C", x);'
       # Premier point de la courbe dès la première valeur reçue
       - lambda: |-
           if (!std::isnan(x) && id(salon_history).empty()) {
             id(salon_history).push_back(x);
           }
+
+  # Luminosité de la lampe Hue : attribut 0-255 converti en 0-100 % (0 si éteinte)
+  - platform: homeassistant
+    id: ha_hue_brightness
+    entity_id: ${hue_light_entity}
+    attribute: brightness
+    on_value:
+      - lvgl.slider.update:
+          id: sl_luminosite
+          value: !lambda 'return std::isnan(x) ? 0 : (int) roundf(x * 100.0f / 255.0f);'
