@@ -3,6 +3,17 @@
 Maquette réalisée dans **Picopixel**, retranscrite en YAML LVGL ESPHome (LVGL 9.6 dans ESPHome 2026.11).
 L'export C de Picopixel (LVGL 8) sert de référence de mise en page ; il n'est pas compilé tel quel.
 
+## Écrans
+
+| Écran | Contenu | Navigation |
+|---|---|---|
+| `screen_1` | Tableau de bord (cadran, arcs, tuiles), fond néomorphique `fond_neumo_480` | « Lumieres » → `screen_2` (fondu), « Imprimante » → `screen_3` (fondu) |
+| `screen_2` | Fond néomorphique, bouton `bt_back` | `bt_back` → `screen_1` (glissement à gauche) |
+| `screen_3` | Zone de texte, curseur de luminosité, roller, image | roller → `screen_1` (glissement vers le bas), image → `screen_1` (fondu) |
+
+Toutes les transitions durent 500 ms, comme dans l'export. Le démarrage se fait sur `screen_1`
+(l'export Picopixel démarre sur `screen_3`, premier écran de sa liste).
+
 ## Correspondance des widgets
 
 | Widget Picopixel | Position / taille | Rôle dans le firmware |
@@ -16,9 +27,18 @@ L'export C de Picopixel (LVGL 8) sert de référence de mise en page ; il n'est 
 | `lbl_time` / `lbl_date` | centre du cadran | Heure et date (HA) |
 | `container_4` + `chart_temp_salon` | 348,147 120x127 | Courbe des 10 derniers relevés du salon (1 point / 10 min) |
 | `container_2` | 348,12 120x127, bordure | Vide (à définir) |
-| `container_3` | 12,147 120x127 | Vide (à définir) |
+| `container_3` + `lbl_temp_salon` | 12,147 120x127, label en 41,56 | `sensor.capteur_salon_temperature` |
+| `container_7` + `bt_page_2` / `bt_page_3` | 12,364 456x104 | Boutons de navigation vers `screen_2` et `screen_3` |
+| `sl_luminosite` (`screen_3`) | 169,122 202x22, 0..100 | Luminosité de `light.hue_color_lamp_1` (attribut `brightness` 0-255 → %), envoyée à HA au relâchement |
+| `txar_texte`, `rl_pages`, `image_1`, `bt_back` | voir export | Repris tels quels (navigation uniquement) |
 | `container_6` | 12,282 456x70 | Vide (agenda prévu) |
-| `container_7` | 12,364 456x104 | Vide (lecteur Spotify prévu) |
+
+## Images
+
+| Fichier | Origine |
+|---|---|
+| `images/fond_neumo_480.png` | Identique à `design/v2/fond_neumo_480.png` (vérifié pixel à pixel avec l'export) |
+| `images/vortex_113.png` | Extraite de l'export (1254x1254) et réduite à 113x113, sa taille affichée (zoom 23/256) : 25 Ko au lieu de 3 Mo en flash |
 
 ## Écarts volontaires par rapport à l'export
 
@@ -27,6 +47,9 @@ L'export C de Picopixel (LVGL 8) sert de référence de mise en page ; il n'est 
   et la partie « valeur » (`indicator`) la reçoit en plein ; la poignée est masquée.
 - **`arc_time`** : recentré (10,10 au lieu de 24,24 qui débordait du disque) et passé en cercle complet départ en haut.
 - **Textes** : Noto Sans 14 « Label » remplacé par Montserrat 48 (heure) et 20 (date).
+- **Luminosité** : la commande `light.turn_on` avec `brightness_pct` part au relâchement du curseur
+  (pas à chaque pixel), pour ne pas saturer Home Assistant. Nécessite l'option « Autoriser l'appareil
+  à exécuter des actions Home Assistant » sur l'appareil `wavepicotest`.
 
 ## Compilation et flash
 
