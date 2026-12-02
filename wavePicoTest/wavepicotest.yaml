@@ -17,6 +17,13 @@ substitutions:
   salon_temp_entity: sensor.capteur_salon_temperature
   hue_light_entity: light.hue_color_lamp_1
 
+  # --- Transitions de page
+  # Le rendu LVGL est logiciel : une animation plein écran (FADE_IN, MOVE_*) recalcule
+  # les 480x480 pixels à chaque image et paraît saccadée. NONE = changement instantané.
+  # Pour réessayer une animation : page_anim: OVER_LEFT et page_anim_time: 200ms.
+  page_anim: NONE
+  page_anim_time: 0ms
+
   # --- Couleurs (reprises de l'export)
   c_bg: "0x1C1830"
   c_bg_grad: "0xFFFFFF"
@@ -39,6 +46,8 @@ esphome:
 
 packages:
   board: !include packages/board_waveshare_s3_4b.yaml
+  # Compteur FPS / CPU de LVGL en bas à droite : retirer cette ligne pour le masquer
+  perf: !include packages/perf_monitor.yaml
 
 logger:
 
@@ -93,7 +102,9 @@ lvgl:
     - lcd_display
   touchscreens:
     - touch_panel
-  buffer_size: 25%
+  # 12 % (57,6 Ko) : tient en RAM interne, rendu nettement plus rapide qu'en PSRAM.
+  # À 25 % (115 Ko), l'allocation interne peut échouer et retomber en PSRAM sans bruit.
+  buffer_size: 12%
   theme:
     # Thème sombre, comme l'export Picopixel (lv_theme_default_init(..., dark = true))
     dark_mode: true
@@ -186,8 +197,8 @@ lvgl:
                   on_click:
                     - lvgl.page.show:
                         id: screen_2
-                        animation: FADE_IN
-                        time: 500ms
+                        animation: ${page_anim}
+                        time: ${page_anim_time}
                   widgets:
                     - label:
                         id: bt_page_2_label
@@ -202,8 +213,8 @@ lvgl:
                   on_click:
                     - lvgl.page.show:
                         id: screen_3
-                        animation: FADE_IN
-                        time: 500ms
+                        animation: ${page_anim}
+                        time: ${page_anim_time}
                   widgets:
                     - label:
                         id: bt_page_3_label
@@ -382,8 +393,8 @@ lvgl:
             on_click:
               - lvgl.page.show:
                   id: screen_1
-                  animation: MOVE_LEFT
-                  time: 500ms
+                  animation: ${page_anim}
+                  time: ${page_anim_time}
             widgets:
               - label:
                   id: bt_back_label
@@ -442,8 +453,8 @@ lvgl:
             on_click:
               - lvgl.page.show:
                   id: screen_1
-                  animation: MOVE_BOTTOM
-                  time: 500ms
+                  animation: ${page_anim}
+                  time: ${page_anim_time}
 
         - image:
             id: image_1
@@ -457,8 +468,8 @@ lvgl:
             on_click:
               - lvgl.page.show:
                   id: screen_1
-                  animation: FADE_IN
-                  time: 500ms
+                  animation: ${page_anim}
+                  time: ${page_anim_time}
 
 # ----------------------------------------------------------------- horloge
 time:
