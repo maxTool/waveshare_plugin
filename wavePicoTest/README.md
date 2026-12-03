@@ -57,7 +57,9 @@ le rendu LVGL étant logiciel, une animation plein écran est saccadée. Les sub
 
 - **Tampon LVGL** : 12 % de l'écran (57,6 Ko), alloué en RAM interne, où le rendu est plus rapide qu'en PSRAM.
 - **Compteur FPS / CPU** : le package [`packages/perf_monitor.yaml`](packages/perf_monitor.yaml) active le moniteur
-  de performances de LVGL (bas droite de l'écran). Retirer la ligne `perf:` de `packages:` pour le masquer.
+  de performances de LVGL (bas droite de l'écran). L'interrupteur **« Compteur FPS/CPU »** (interface web de l'appareil
+  et Home Assistant, section Configuration) l'affiche ou le masque ; masqué par défaut, état conservé au redémarrage.
+  Retirer la ligne `perf:` de `packages:` pour l'enlever du firmware.
   Le FPS tombe à 0 quand rien ne bouge, c'est normal : il faut le lire pendant un changement de page ou un glissement.
 
 ## Compilation et flash
