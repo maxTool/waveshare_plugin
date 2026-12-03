@@ -1,0 +1,51 @@
+# =============================================================================
+# Moniteur de performances LVGL (diagnostic)
+# -----------------------------------------------------------------------------
+# Affiche en bas à droite de l'écran, rafraîchi toutes les 300 ms :
+#   - FPS : images rendues par seconde (0 quand rien ne bouge, c'est normal) ;
+#   - CPU : part du temps où LVGL est occupé (rendu + envoi), hors WiFi/API ;
+#   - durée de rendu et d'envoi à l'écran d'une image (ms).
+# L'interrupteur « Compteur FPS/CPU » (interface web et Home Assistant) l'affiche
+# ou le masque ; masqué, la mesure est suspendue. L'état est conservé au redémarrage.
+# Pour le retirer complètement du firmware : supprimer ce package.
+# =============================================================================
+
+esphome:
+  build_flags:
+    - -DLV_USE_OBSERVER=1
+    - -DLV_USE_SYSMON=1
+    - -DLV_USE_PERF_MONITOR=1
+  on_boot:
+    # Après l'initialisation de LVGL : applique l'état restauré de l'interrupteur
+    - priority: -100
+      then:
+        - lambda: id(perf_monitor_apply).execute(id(sw_perf_monitor).state);
+
+script:
+  - id: perf_monitor_apply
+    parameters:
+      visible: bool
+    then:
+      - lambda: |-
+          lv_display_t *disp = lv_display_get_default();
+          if (disp == nullptr) return;  // LVGL pas encore initialisé
+          if (visible) {
+            lv_sysmon_show_performance(disp);
+            lv_sysmon_performance_resume(disp);
+          } else {
+            lv_sysmon_performance_pause(disp);
+            lv_sysmon_hide_performance(disp);
+          }
+
+switch:
+  - platform: template
+    id: sw_perf_monitor
+    name: "Compteur FPS/CPU"
+    icon: mdi:speedometer
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - lambda: id(perf_monitor_apply).execute(true);
+    on_turn_off:
+      - lambda: id(perf_monitor_apply).execute(false);
