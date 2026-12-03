@@ -2,7 +2,7 @@
 # wavePicoTest : maquette Picopixel retranscrite en YAML LVGL (ESPHome / LVGL 9)
 # Waveshare ESP32-S3-Touch-LCD-4B, 480x480
 #
-# Source : export Picopixel « picopixel_lvgl_ui1 » (écrans screen_1, screen_2, screen_3).
+# Source : export Picopixel « picopixel_lvgl_ui2 » (écrans screen_1, screen_2, screen_3).
 # Les positions, tailles, rayons, couleurs et opacités reprennent l'export ;
 # les écarts volontaires sont signalés par « Écart Picopixel ».
 # =============================================================================
@@ -15,6 +15,8 @@ substitutions:
   # --- Entités Home Assistant
   weather_entity: weather.meteo_france_forecast_for_city_strasbourg_alsace_67_fr_strasbourg
   salon_temp_entity: sensor.capteur_salon_temperature
+  atelier_temp_entity: sensor.esp_companion_temperature_atelier
+  cuisine_temp_entity: sensor.capteur_cuisine_temperature
   hue_light_entity: light.hue_color_lamp_1
 
   # --- Transitions de page
@@ -32,6 +34,8 @@ substitutions:
   c_ext: "0x5AC8FA"
   c_accent: "0x8B7CFF"
   c_dial: "0xBB4040"
+  c_time: "0xF9BF03"
+  c_meteo: "0x62FF90"
   c_chart_bg: "0x3D3D3D"
 
   # --- Courbe de température du salon (10 points)
@@ -83,6 +87,12 @@ font:
     id: f_date
     size: 20
     glyphs: " .-0123456789ADFJLMNOSVabcdeghijlmnoprstuvûé"
+  # Libellés des tuiles et de la météo : accents français et « ° »
+  # (la police par défaut d'ESPHome ne contient que l'ASCII)
+  - file: "gfonts://Montserrat@500"
+    id: f_label
+    size: 16
+    glyphs: " !%',-./0123456789:?°ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzàâçèéêëîïôöùûü·–"
 
 # ----------------------------------------------------------------- images
 # fond_neumo_480 : identique à design/v2/fond_neumo_480.png
@@ -95,6 +105,24 @@ image:
   - file: images/vortex_113.png
     id: img_vortex
     type: RGB565
+  # Icônes blanches 32x32 extraites de l'export (format ARGB8888 → PNG),
+  # « tools » réduite à 31x31, sa taille affichée (zoom 124/256 sur 64x64)
+  - file: images/couch_32.png
+    id: img_couch
+    type: RGB565
+    transparency: alpha_channel
+  - file: images/fork_knife_32.png
+    id: img_fork_knife
+    type: RGB565
+    transparency: alpha_channel
+  - file: images/tools_31.png
+    id: img_tools
+    type: RGB565
+    transparency: alpha_channel
+  - file: images/alarm_snooze_32.png
+    id: img_alarm_snooze
+    type: RGB565
+    transparency: alpha_channel
 
 # ----------------------------------------------------------------- interface
 lvgl:
@@ -120,6 +148,18 @@ lvgl:
       radius: 18
       border_width: 0
       pad_all: 0
+    # Pastille ronde 100x97 (couleur de thème 0x33FFFFFF : blanc à 20 %, rayon 50)
+    - id: st_pod
+      bg_color: ${c_glass}
+      bg_opa: 20%
+      radius: 50
+      border_width: 0
+      pad_all: 0
+    # Libellé sous l'icône d'une pastille
+    - id: st_pod_label
+      text_font: f_label
+      text_color: ${c_text}
+      text_align: CENTER
     # Arcs : pas de poignée, pas d'interaction
     - id: st_arc_knob
       bg_opa: TRANSP
@@ -136,41 +176,76 @@ lvgl:
       bg_image_src: img_fond_neumo
       bg_image_opa: COVER
       widgets:
-        # container_2 : tuile haut droite, avec bordure blanche à 30 %
+        # container_8 : pastille haut gauche, température de l'atelier
         - obj:
-            id: container_2
-            x: 348
-            y: 12
-            width: 120
-            height: 127
-            styles: st_glass
-            border_width: 1
-            border_color: 0xFFFFFF
-            border_opa: 31%
-            pad_all: 10
+            id: container_8
+            x: 12
+            y: 45
+            width: 100
+            height: 97
+            styles: st_pod
+            widgets:
+              - image:
+                  id: ri_tools_line_64_ffffff
+                  x: 35
+                  y: 0
+                  src: img_tools
+                  antialias: true
+              - label:
+                  id: lbl_temp_atelier
+                  styles: st_pod_label
+                  # Écart Picopixel : 31,41 en taille automatique -> centré (TOP_MID, y 41)
+                  align: TOP_MID
+                  y: 41
+                  text: "--"
 
-        # container_3 : tuile gauche
+        # container_3 : pastille bas gauche, température du salon
         - obj:
             id: container_3
             x: 12
-            y: 147
-            width: 120
-            height: 127
-            styles: st_glass
+            y: 166
+            width: 100
+            height: 97
+            styles: st_pod
             widgets:
-              # Température du salon
+              - image:
+                  id: couch_ffffff
+                  x: 34
+                  y: 0
+                  src: img_couch
+                  antialias: true
               - label:
                   id: lbl_temp_salon
-                  x: 41
-                  y: 56
+                  styles: st_pod_label
+                  # Écart Picopixel : 31,41 en taille automatique -> centré (TOP_MID, y 41)
+                  align: TOP_MID
+                  y: 41
                   text: "--"
-                  shadow_color: 0x000000
-                  shadow_width: 10
-                  shadow_ofs_x: 5
-                  shadow_ofs_y: 5
-                  shadow_spread: 0
 
-        # container_6 : bandeau (agenda prévu)
+        # container_2 : pastille haut droite, température de la cuisine
+        - obj:
+            id: container_2
+            x: 369
+            y: 44
+            width: 100
+            height: 97
+            styles: st_pod
+            widgets:
+              - image:
+                  id: fork_knife_ffffff
+                  x: 34
+                  y: 0
+                  src: img_fork_knife
+                  antialias: true
+              - label:
+                  id: lbl_temp_cuisine
+                  styles: st_pod_label
+                  # Écart Picopixel : 31,41 en taille automatique -> centré (TOP_MID, y 41)
+                  align: TOP_MID
+                  y: 41
+                  text: "--"
+
+        # container_6 : bandeau, état météo (agenda prévu)
         - obj:
             id: container_6
             x: 12
@@ -178,6 +253,14 @@ lvgl:
             width: 456
             height: 70
             styles: st_glass
+            widgets:
+              - label:
+                  id: lbl_meteo
+                  x: 209
+                  y: 27
+                  text: "--"
+                  text_font: f_label
+                  text_color: ${c_meteo}
 
         # container_7 : zone média (Spotify prévu)
         - obj:
@@ -221,21 +304,31 @@ lvgl:
                         align: CENTER
                         text: "Imprimante"
 
-        # container_4 : tuile droite avec la courbe de température du salon
+        # container_4 : pastille bas droite avec la courbe de température du salon
+        # (fond blanc à 14 %, bordure noire de 5 px, rayon 50)
         # Écart Picopixel : le widget « chart » n'existe pas dans ESPHome,
-        # la courbe est tracée avec un widget « line » de même taille.
+        # la courbe est tracée avec un widget « line » de même taille. Le graphique
+        # (124x127) déborde de la pastille (83x82) comme dans l'export : seule la partie
+        # intérieure est visible, la courbe est donc tracée dans cette zone.
         - obj:
             id: container_4
-            x: 348
-            y: 147
-            width: 120
-            height: 127
-            styles: st_glass
+            x: 379
+            y: 173
+            width: 83
+            height: 82
+            bg_color: 0xFFFFFF
+            bg_grad_color: 0xFFFFFF
+            bg_grad_dir: VER
+            bg_opa: 14%
+            border_width: 5
+            border_color: 0x000000
+            radius: 50
+            clip_corner: true
             widgets:
               - obj:
                   id: chart_temp_salon
-                  x: -2
-                  y: 0
+                  x: -7
+                  y: -5
                   width: 124
                   height: 127
                   bg_color: ${c_chart_bg}
@@ -345,12 +438,12 @@ lvgl:
                         value: 0
                         adjustable: false
                         clickable: false
-                        arc_color: ${c_accent}
+                        arc_color: ${c_time}
                         arc_opa: 15%
                         arc_width: 5
                         arc_rounded: true
                         indicator:
-                          arc_color: ${c_accent}
+                          arc_color: ${c_time}
                           arc_opa: COVER
                           arc_width: 5
                           arc_rounded: true
@@ -405,6 +498,24 @@ lvgl:
     # ------------------------------------------------------------ screen_3
     - id: screen_3
       widgets:
+        - dropdown:
+            id: dropdown_1
+            x: 28
+            y: 387
+            width: 150
+            height: 32
+            options:
+              - "Option 1"
+              - "Option 2"
+              - "Option 3"
+
+        - image:
+            id: ri_alarm_snooze_line_ffffff
+            x: 52
+            y: 181
+            src: img_alarm_snooze
+            antialias: true
+
         - textarea:
             id: txar_texte
             x: 158
@@ -510,13 +621,40 @@ globals:
     type: std::vector<float>
 
 script:
+  # Texte du bandeau météo, par ex. « Éclaircies · 4,6 °C »
+  - id: update_meteo
+    then:
+      - lvgl.label.update:
+          id: lbl_meteo
+          text: !lambda |-
+            static const char *const fr[][2] = {
+              {"clear-night", "Nuit claire"}, {"cloudy", "Nuageux"}, {"exceptional", "Alerte"},
+              {"fog", "Brouillard"}, {"hail", "Grêle"}, {"lightning", "Orage"},
+              {"lightning-rainy", "Orage et pluie"}, {"partlycloudy", "Éclaircies"},
+              {"pouring", "Averses"}, {"rainy", "Pluie"}, {"snowy", "Neige"},
+              {"snowy-rainy", "Pluie et neige"}, {"sunny", "Ensoleillé"},
+              {"windy", "Venteux"}, {"windy-variant", "Venteux et nuageux"}};
+            std::string etat = id(ha_meteo_etat).state;
+            std::string txt = etat.empty() ? std::string("--") : etat;
+            for (auto &e : fr) {
+              if (etat == e[0]) { txt = e[1]; break; }
+            }
+            float t = id(ha_temp_ext).state;
+            if (!std::isnan(t)) {
+              std::string v = str_sprintf("%.1f", t);
+              for (auto &c : v) if (c == '.') c = ',';
+              txt += " · " + v + " °C";
+            }
+            return txt;
+
   - id: redraw_chart
     then:
       - lambda: |-
           auto &h = id(salon_history);
           if (h.size() < 2) return;
-          // Zone utile 124x127 avec 12 px de marge
-          const float x0 = 12, w = 100, y0 = 12, hgt = 103;
+          // Partie visible du graphique dans la pastille 83x82 (décalage -7,-5),
+          // avec 12 px de marge pour rester dans le cercle
+          const float x0 = 7 + 12, w = 83 - 24, y0 = 5 + 12, hgt = 82 - 24;
           const float vmin = ${chart_min}, vmax = ${chart_max};
           FixedVector<lv_point_precise_t> pts;
           pts.init(h.size());
@@ -540,6 +678,7 @@ sensor:
       - lvgl.arc.update:
           id: arc_temp_ext
           value: !lambda 'return std::isnan(x) ? -10 : x;'
+      - script.execute: update_meteo
 
   - platform: homeassistant
     id: ha_temp_salon
@@ -557,6 +696,22 @@ sensor:
             id(salon_history).push_back(x);
           }
 
+  - platform: homeassistant
+    id: ha_temp_atelier
+    entity_id: ${atelier_temp_entity}
+    on_value:
+      - lvgl.label.update:
+          id: lbl_temp_atelier
+          text: !lambda 'return std::isnan(x) ? std::string("--") : str_sprintf("%.1f °C", x);'
+
+  - platform: homeassistant
+    id: ha_temp_cuisine
+    entity_id: ${cuisine_temp_entity}
+    on_value:
+      - lvgl.label.update:
+          id: lbl_temp_cuisine
+          text: !lambda 'return std::isnan(x) ? std::string("--") : str_sprintf("%.1f °C", x);'
+
   # Luminosité de la lampe Hue : attribut 0-255 converti en 0-100 % (0 si éteinte)
   - platform: homeassistant
     id: ha_hue_brightness
@@ -566,3 +721,12 @@ sensor:
       - lvgl.slider.update:
           id: sl_luminosite
           value: !lambda 'return std::isnan(x) ? 0 : (int) roundf(x * 100.0f / 255.0f);'
+
+# État météo (lbl_meteo) : condition traduite en français + température extérieure
+text_sensor:
+  - platform: homeassistant
+    id: ha_meteo_etat
+    entity_id: ${weather_entity}
+    on_value:
+      - script.execute: update_meteo
+
