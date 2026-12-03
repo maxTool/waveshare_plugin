@@ -46,7 +46,7 @@ esphome:
 
 packages:
   board: !include packages/board_waveshare_s3_4b.yaml
-  # Compteur FPS / CPU de LVGL en bas à droite : retirer cette ligne pour le masquer
+  # Compteur FPS / CPU de LVGL (interrupteur « Compteur FPS/CPU ») : retirer cette ligne pour l'enlever
   perf: !include packages/perf_monitor.yaml
 
 logger:
